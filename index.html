@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>ገቢና ወጪ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Nyala','Abyssinica SIL',sans-serif}
+body{background:#f1f5f4;color:#1f2937;padding-bottom:40px}
+header{background:#0f766e;color:#fff;padding:16px;text-align:center;font-size:20px;font-weight:bold}
+.wrap{max-width:520px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row>*{flex:1}
+select,input,button{width:100%;padding:12px;border-radius:10px;border:1px solid #cbd5d1;font-size:16px}
+button{background:#0f766e;color:#fff;border:none;font-weight:bold}
+button.out{background:#b91c1c}
+.sum{display:flex;justify-content:space-between;margin:6px 0;font-size:17px}
+.big{font-size:22px;font-weight:bold;text-align:center;padding:10px;border-radius:10px;margin-top:8px}
+.profit{background:#dcfce7;color:#166534}
+.loss{background:#fee2e2;color:#991b1b}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #e5e7eb}
+.item small{color:#6b7280;display:block}
+.in{color:#166534;font-weight:bold}
+.ex{color:#991b1b;font-weight:bold}
+.del{background:none;color:#991b1b;width:auto;border:none;font-size:20px;padding:4px 10px}
+</style>
+</head>
+<body>
+<header>ገቢና ወጪ መቆጣጠሪያ</header>
+<div class="wrap">
+
+<div class="card">
+<div class="row">
+<select id="month"></select>
+<input id="year" type="number" placeholder="ዓ.ም">
+</div>
+</div>
+
+<div class="card">
+<div class="sum"><span>ጠቅላላ ገቢ</span><span class="in" id="tin">0 ብር</span></div>
+<div class="sum"><span>ጠቅላላ ወጪ</span><span class="ex" id="tex">0 ብር</span></div>
+<div class="big" id="result">0 ብር</div>
+</div>
+
+<div class="card">
+<input id="desc" placeholder="መግለጫ (ለምሳሌ፦ ደመወዝ፣ ሽያጭ፣ ኪራይ)" style="margin-bottom:8px">
+<input id="amt" type="number" inputmode="decimal" placeholder="መጠን በብር" style="margin-bottom:8px">
+<div class="row">
+<button onclick="add('in')">+ ገቢ</button>
+<button class="out" onclick="add('ex')">− ወጪ</button>
+</div>
+</div>
+
+<div class="card">
+<b>የዚህ ወር መዝገብ</b>
+<div id="list"></div>
+</div>
+
+</div>
+
+<script>
+const months=['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜን'];
+
+// Gregorian to Ethiopian date
+function toEth(date){
+  const jdn=Math.floor((date.getTime()-date.getTimezoneOffset()*60000)/86400000)+2440588;
+  const r=(jdn-1723856)%1461;
+  const n=(r%365)+365*Math.floor(r/1460);
+  const year=4*Math.floor((jdn-1723856)/1461)+Math.floor(r/365)-Math.floor(r/1460);
+  return {year:year,month:Math.floor(n/30),day:(n%30)+1};
+}
+
+let data=JSON.parse(localStorage.getItem('birr-data')||'[]');
+const mSel=document.getElementById('month');
+const yIn=document.getElementById('year');
+months.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m;mSel.appendChild(o);});
+const now=toEth(new Date());
+mSel.value=now.month;
+yIn.value=now.year;
+mSel.onchange=render;
+yIn.onchange=render;
+
+function save(){localStorage.setItem('birr-data',JSON.stringify(data));}
+
+function add(type){
+  const d=document.getElementById('desc').value.trim();
+  const a=parseFloat(document.getElementById('amt').value);
+  if(!a||a<=0){alert('እባክዎ መጠን ያስገቡ');return;}
+  data.push({id:Date.now(),type:type,desc:d||(type==='in'?'ገቢ':'ወጪ'),amt:a,month:+mSel.value,year:+yIn.value,day:toEth(new Date()).day});
+  save();
+  document.getElementById('desc').value='';
+  document.getElementById('amt').value='';
+  render();
+}
+
+function del(id){
+  if(confirm('ይህ መዝገብ ይሰረዝ?')){data=data.filter(x=>x.id!==id);save();render();}
+}
+
+function fmt(n){return n.toLocaleString('en-US',{maximumFractionDigits:2})+' ብር';}
+
+function render(){
+  const m=+mSel.value,y=+yIn.value;
+  const items=data.filter(x=>x.month===m&&x.year===y);
+  let tin=0,tex=0;
+  items.forEach(x=>{if(x.type==='in')tin+=x.amt;else tex+=x.amt;});
+  document.getElementById('tin').textContent=fmt(tin);
+  document.getElementById('tex').textContent=fmt(tex);
+  const diff=tin-tex;
+  const r=document.getElementById('result');
+  if(diff>0){r.className='big profit';r.textContent='ትርፍ፦ '+fmt(diff);}
+  else if(diff<0){r.className='big loss';r.textContent='ኪሳራ፦ '+fmt(-diff);}
+  else{r.className='big';r.textContent='ትርፍም ኪሳራም የለም';}
+  const l=document.getElementById('list');
+  l.innerHTML='';
+  if(!items.length){l.innerHTML='<p style="padding:10px;color:#6b7280">ገና ምንም አልተመዘገበም</p>';return;}
+  items.slice().reverse().forEach(x=>{
+    const div=document.createElement('div');
+    div.className='item';
+    div.innerHTML='<div>'+x.desc.replace(/</g,'&lt;')+'<small>'+months[x.month]+' '+x.day+'</small></div><div><span class="'+(x.type==='in'?'in':'ex')+'">'+(x.type==='in'?'+':'−')+fmt(x.amt)+'</span><button class="del" onclick="del('+x.id+')">×</button></div>';
+    l.appendChild(div);
+  });
+}
+render();
+</script>
+</body>
+</html>
